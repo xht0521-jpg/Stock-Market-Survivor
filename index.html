@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주식 시장 생존 게임</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        #loginScreen {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+        }
+
+        .loginBox {
+            background: rgba(26, 31, 58, 0.9);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            min-width: 350px;
+        }
+
+        .loginBox h1 {
+            color: #4fc3f7;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .loginBox p {
+            color: #b0b0b0;
+            margin-bottom: 30px;
+        }
+
+        .loginBox input {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            font-size: 16px;
+        }
+
+        .loginBox button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #4fc3f7 0%, #2196f3 100%);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .loginBox button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(79, 195, 247, 0.4);
+        }
+
+        #gameScreen {
+            display: none;
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: rgba(26, 31, 58, 0.8);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .playerInfo {
+            display: flex;
+            gap: 30px;
+        }
+
+        .infoItem {
+            text-align: center;
+        }
+
+        .infoLabel {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .infoValue {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .positive {
+            color: #4caf50;
+        }
+
+        .negative {
+            color: #f44336;
+        }
+
+        .neutral {
+            color: #4fc3f7;
+        }
+
+        .gameContent {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        .mainPanel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background: rgba(26, 31, 58, 0.8);
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .cardTitle {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #4fc3f7;
+        }
+
+        .stockList {
+            display: grid;
+            gap: 10px;
+        }
+
+        .stockItem {
+            display: grid;
+            grid-template-columns: 120px 1fr 100px 100px 80px;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.2s;
+        }
+
+        .stockItem:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(79, 195, 247, 0.3);
+        }
+
+        .stockName {
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .stockPrice {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .stockChange {
+            font-size: 14px;
+        }
+
+        .miniChart {
+            height: 30px;
+        }
+
+        .tradeBtn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        .buyBtn {
+            background: #4caf50;
+            color: #fff;
+        }
+
+        .buyBtn:hover {
+            background: #66bb6a;
+        }
+
+        .sellBtn {
+            background: #f44336;
+            color: #fff;
+        }
+
+        .sellBtn:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        .chartContainer {
+            height: 300px;
+            position: relative;
+        }
+
+        .eventBox {
+            padding: 15px;
+            background: rgba(79, 195, 247, 0.1);
+            border-left: 4px solid #4fc3f7;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .eventTitle {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #4fc3f7;
+        }
+
+        .portfolio {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .portfolioItem {
+            display: grid;
+            grid-template-columns: 1fr 80px 80px 80px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 5px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .leaderboard {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .leaderItem {
+            display: grid;
+            grid-template-columns: 40px 1fr 100px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 5px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+
+        .rank {
+            font-size: 20px;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modalContent {
+            background: #1a1f3a;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modalTitle {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #4fc3f7;
+        }
+
+        .inputGroup {
+            margin-bottom: 15px;
+        }
+
+        .inputGroup label {
+            display: block;
+            margin-bottom: 5px;
+            color: #888;
+        }
+
+        .inputGroup input, .inputGroup select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+        }
+
+        .modalActions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .modalActions button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .confirmBtn {
+            background: #4caf50;
+            color: #fff;
+        }
+
+        .cancelBtn {
+            background: #666;
+            color: #fff;
+        }
+
+        .statsGrid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .statItem {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .statLabel {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .statValue {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(79, 195, 247, 0.5);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="loginScreen">
+        <div class="loginBox">
+            <h1>📈 주식 시장 생존 게임</h1>
+            <p>30일간의 트레이딩 여정을 시작하세요</p>
+            <input type="text" id="playerName" placeholder="트레이더 이름 입력" maxlength="20">
+            <button onclick="startGame()">게임 시작</button>
+        </div>
+    </div>
+
+    <div id="gameScreen">
+        <div class="header">
+            <div class="playerInfo">
+                <div class="infoItem">
+                    <div class="infoLabel">트레이더</div>
+                    <div class="infoValue neutral" id="playerNameDisplay"></div>
+                </div>
+                <div class="infoItem">
+                    <div class="infoLabel">총 자산</div>
+                    <div class="infoValue neutral" id="totalAssets"></div>
+                </div>
+                <div class="infoItem">
+                    <div class="infoLabel">수익률</div>
+                    <div class="infoValue" id="returnRate"></div>
+                </div>
+                <div class="infoItem">
+                    <div class="infoLabel">현금</div>
+                    <div class="infoValue neutral" id="cash"></div>
+                </div>
+            </div>
+            <div class="infoItem">
+                <div class="infoLabel">Day</div>
+                <div class="infoValue neutral" id="currentDay"></div>
+            </div>
+        </div>
+
+        <div class="gameContent">
+            <div class="mainPanel">
+                <div class="card">
+                    <div class="cardTitle">📰 오늘의 시장 이벤트</div>
+                    <div id="eventContainer"></div>
+                </div>
+
+                <div class="card">
+                    <div class="cardTitle">📊 주식 목록</div>
+                    <div class="stockList" id="stockList"></div>
+                </div>
+
+                <div class="card">
+                    <div class="cardTitle">📈 가격 차트</div>
+                    <div class="chartContainer">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidePanel">
+                <div class="card">
+                    <div class="cardTitle">💼 내 포트폴리오</div>
+                    <div class="portfolio" id="portfolio"></div>
+                </div>
+
+                <div class="card">
+                    <div class="cardTitle">🏆 실시간 순위</div>
+                    <div class="leaderboard" id="leaderboard"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tradeModal" class="modal">
+        <div class="modalContent">
+            <div class="modalTitle" id="modalTitle"></div>
+            <div class="inputGroup">
+                <label>수량</label>
+                <input type="number" id="tradeQuantity" min="1" value="10">
+            </div>
+            <div class="inputGroup">
+                <label>레버리지</label>
+                <select id="leverage">
+                    <option value="1">1배 (일반)</option>
+                    <option value="2">2배 (고위험)</option>
+                </select>
+            </div>
+            <div class="inputGroup">
+                <label>
+                    <input type="checkbox" id="shortSelling"> 공매도 (고위험/고수익)
+                </label>
+            </div>
+            <div class="modalActions">
+                <button class="confirmBtn" onclick="confirmTrade()">확인</button>
+                <button class="cancelBtn" onclick="closeModal()">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultsModal" class="modal">
+        <div class="modalContent" style="max-width: 700px;">
+            <div class="modalTitle">🎯 게임 종료 - 통계 리포트</div>
+            <div class="statsGrid" id="statsGrid"></div>
+            <div class="modalActions">
+                <button class="confirmBtn" onclick="location.reload()">다시 시작</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase 설정
+        const firebaseConfig = {
+  apiKey: "AIzaSyD9Zvjo-mtb8VWm9vU1cqGoKat6tlcOuS4",
+  authDomain: "stock-market-survivor.firebaseapp.com",
+  databaseURL: "https://stock-market-survivor-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "stock-market-survivor",
+  storageBucket: "stock-market-survivor.firebasestorage.app",
+  messagingSenderId: "423825930928",
+  appId: "1:423825930928:web:b01a2d220d2f66f8431975",
+  measurementId: "G-VZHB3NCPMB"
+
+        };
+
+        // Firebase 초기화
+        let database;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+        } catch (error) {
+            console.log("Firebase 초기화 실패 (테스트 모드로 실행):", error);
+        }
+
+        // 게임 상태
+        const gameState = {
+            playerName: '',
+            playerId: '',
+            currentDay: 1,
+            cash: 10000000,
+            portfolio: {},
+            trades: [],
+            initialCash: 10000000,
+            maxAssets: 10000000,
+            minAssets: 10000000,
+            assetHistory: [10000000]
+        };
+
+        // 주식 데이터
+        const stocks = {
+            'TECH': { name: '테크코퍼레이션', price: 50000, volatility: 0.05, trend: 0.002, history: [], volume: [] },
+            'BANK': { name: '금융지주', price: 30000, volatility: 0.03, trend: 0.001, history: [], volume: [] },
+            'ENERGY': { name: '에너지산업', price: 80000, volatility: 0.07, trend: -0.001, history: [], volume: [] },
+            'PHARMA': { name: '제약바이오', price: 120000, volatility: 0.08, trend: 0.003, history: [], volume: [] },
+            'RETAIL': { name: '유통그룹', price: 40000, volatility: 0.04, trend: 0, history: [], volume: [] }
+        };
+
+        // 시장 이벤트
+        const events = [
+            { text: '📈 글로벌 경기 회복 기대감 확산', impact: { all: 0.03 } },
+            { text: '📉 금리 인상 우려로 증시 하락', impact: { all: -0.02 } },
+            { text: '🚀 테크 기업 실적 호조', impact: { TECH: 0.08, PHARMA: 0.02 } },
+            { text: '🏦 금융권 규제 강화 전망', impact: { BANK: -0.05 } },
+            { text: '⚡ 에너지 가격 급등', impact: { ENERGY: 0.1, RETAIL: -0.03 } },
+            { text: '💊 신약 개발 성공 소식', impact: { PHARMA: 0.12 } },
+            { text: '🛒 소비 심리 위축', impact: { RETAIL: -0.06 } },
+            { text: '🌐 무역 분쟁 완화 기대', impact: { all: 0.04 } },
+            { text: '📊 경제 지표 부진', impact: { all: -0.03 } },
+            { text: '💰 유동성 확대 정책 발표', impact: { all: 0.05 } }
+        ];
+
+        let priceChart;
+        let gameInterval;
+        let currentTradeStock = null;
+
+        function startGame() {
+            const name = document.getElementById('playerName').value.trim();
+            if (!name) {
+                alert('이름을 입력해주세요!');
+                return;
+            }
+
+            gameState.playerName = name;
+            gameState.playerId = Date.now().toString();
+            document.getElementById('playerNameDisplay').textContent = name;
+
+            // 초기 주식 가격 설정
+            for (let symbol in stocks) {
+                stocks[symbol].history = [stocks[symbol].price];
+                stocks[symbol].volume = [Math.floor(Math.random() * 10000) + 5000];
+            }
+
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'block';
+
+            initChart();
+            updateUI();
+            startGameLoop();
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Day 1'],
+                    datasets: Object.keys(stocks).map((symbol, idx) => ({
+                        label: stocks[symbol].name,
+                        data: [stocks[symbol].price],
+                        borderColor: `hsl(${idx * 72}, 70%, 60%)`,
+                        backgroundColor: `hsla(${idx * 72}, 70%, 60%, 0.1)`,
+                        tension: 0.4,
+                        borderWidth: 2
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#e0e0e0' }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#888' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        },
+                        y: {
+                            ticks: { color: '#888' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function startGameLoop() {
+            gameInterval = setInterval(() => {
+                if (gameState.currentDay > 30) {
+                    endGame();
+                    return;
+                }
+
+                updateMarket();
+                updateUI();
+                gameState.currentDay++;
+            }, 10000); // 10초마다 하루 경과
+        }
+
+        function updateMarket() {
+            // 랜덤 이벤트 발생
+            const event = events[Math.floor(Math.random() * events.length)];
+            displayEvent(event);
+
+            // 주가 업데이트
+            for (let symbol in stocks) {
+                const stock = stocks[symbol];
+                let change = (Math.random() - 0.5) * stock.volatility * 2;
+                change += stock.trend;
+
+                if (event.impact.all) {
+                    change += event.impact.all;
+                }
+                if (event.impact[symbol]) {
+                    change += event.impact[symbol];
+                }
+
+                stock.price = Math.max(stock.price * (1 + change), 1000);
+                stock.history.push(stock.price);
+                stock.volume.push(Math.floor(Math.random() * 10000) + 5000);
+
+                if (stock.history.length > 30) {
+                    stock.history.shift();
+                    stock.volume.shift();
+                }
+            }
+
+            // 차트 업데이트
+            priceChart.data.labels.push(`Day ${gameState.currentDay}`);
+            if (priceChart.data.labels.length > 30) {
+                priceChart.data.labels.shift();
+            }
+
+            priceChart.data.datasets.forEach((dataset, idx) => {
+                const symbol = Object.keys(stocks)[idx];
+                dataset.data.push(stocks[symbol].price);
+                if (dataset.data.length > 30) {
+                    dataset.data.shift();
+                }
+            });
+            priceChart.update();
+
+            // 포트폴리오 가치 업데이트
+            updatePortfolioValue();
+        }
+
+        function displayEvent(event) {
+            const container = document.getElementById('eventContainer');
+            container.innerHTML = `
+                <div class="eventBox">
+                    <div class="eventTitle">Day ${gameState.currentDay}</div>
+                    <div>${event.text}</div>
+                </div>
+            `;
+        }
+
+        function updateUI() {
+            const totalAssets = calculateTotalAssets();
+            const returnRate = ((totalAssets - gameState.initialCash) / gameState.initialCash * 100);
+
+            document.getElementById('currentDay').textContent = `${gameState.currentDay} / 30`;
+            document.getElementById('cash').textContent = formatMoney(gameState.cash);
+            document.getElementById('totalAssets').textContent = formatMoney(totalAssets);
+            
+            const returnEl = document.getElementById('returnRate');
+            returnEl.textContent = returnRate.toFixed(2) + '%';
+            returnEl.className = returnRate >= 0 ? 'infoValue positive' : 'infoValue negative';
+
+            // 자산 히스토리 업데이트
+            gameState.assetHistory.push(totalAssets);
+            gameState.maxAssets = Math.max(gameState.maxAssets, totalAssets);
+            gameState.minAssets = Math.min(gameState.minAssets, totalAssets);
+
+            updateStockList();
+            updatePortfolio();
+            updateLeaderboard();
+        }
+
+        function updateStockList() {
+            const container = document.getElementById('stockList');
+            container.innerHTML = '';
+
+            for (let symbol in stocks) {
+                const stock = stocks[symbol];
+                const change = stock.history.length > 1 ? 
+                    (stock.price - stock.history[stock.history.length - 2]) / stock.history[stock.history.length - 2] * 100 : 0;
+                
+                const div = document.createElement('div');
+                div.className = 'stockItem';
+                div.innerHTML = `
+                    <div class="stockName">${stock.name}<br><small style="color:#888">${symbol}</small></div>
+                    <div class="stockPrice">${formatMoney(stock.price)}</div>
+                    <div class="stockChange ${change >= 0 ? 'positive' : 'negative'}">${change >= 0 ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%</div>
+                    <div class="miniChart"></div>
+                    <button class="tradeBtn buyBtn" onclick="openTradeModal('${symbol}', 'buy')">매수</button>
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function updatePortfolio() {
+            const container = document.getElementById('portfolio');
+            container.innerHTML = '';
+
+            if (Object.keys(gameState.portfolio).length === 0) {
+                container.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">보유 중인 주식이 없습니다</div>';
+                return;
+            }
+
+            for (let symbol in gameState.portfolio) {
+                const position = gameState.portfolio[symbol];
+                const currentPrice = stocks[symbol].price;
+                const profit = (currentPrice - position.avgPrice) * position.quantity * (position.isShort ? -1 : 1);
+                const profitRate = ((currentPrice - position.avgPrice) / position.avgPrice * 100) * (position.isShort ? -1 : 1);
+
+                const div = document.createElement('div');
+                div.className = 'portfolioItem';
+                div.innerHTML = `
+                    <div>${stocks[symbol].name}<br><small style="color:#888">${position.quantity}주${position.isShort ? ' (공매도)' : ''}</small></div>
+                    <div>${formatMoney(position.avgPrice)}</div>
+                    <div>${formatMoney(currentPrice)}</div>
+                    <div class="${profit >= 0 ? 'positive' : 'negative'}">${profit >= 0 ? '+' : ''}${formatMoney(profit)}<br><small>${profitRate.toFixed(1)}%</small></div>
+                `;
+                div.onclick = () => openTradeModal(symbol, 'sell');
+                div.style.cursor = 'pointer';
+                container.appendChild(div);
+            }
+        }
+
+        function updateLeaderboard() {
+            if (!database) return;
+
+            database.ref('leaderboard').orderByChild('returnRate').limitToLast(10).once('value', (snapshot) => {
+                const leaders = [];
+                snapshot.forEach((child) => {
+                    leaders.push(child.val());
+                });
+                leaders.reverse();
+
+                const container = document.getElementById('leaderboard');
+                container.innerHTML = '';
+
+                leaders.forEach((leader, idx) => {
+                    const div = document.createElement('div');
+                    div.className = 'leaderItem';
+                    div.innerHTML = `
+                        <div class="rank">${idx + 1}</div>
+                        <div>${leader.name}</div>
+                        <div class="${leader.returnRate >= 0 ? 'positive' : 'negative'}">${leader.returnRate.toFixed(2)}%</div>
+                    `;
+                    container.appendChild(div);
+                });
+            });
+        }
+
+        function openTradeModal(symbol, type) {
+            currentTradeStock = { symbol, type };
+            const stock = stocks[symbol];
+            
+            document.getElementById('modalTitle').textContent = 
+                `${stock.name} ${type === 'buy' ? '매수' : '매도'}`;
+            
+            if (type === 'sell') {
+                const maxQty = gameState.portfolio[symbol]?.quantity || 0;
+                document.getElementById('tradeQuantity').max = maxQty;
+                document.getElementById('tradeQuantity').value = Math.min(10, maxQty);
+                document.getElementById('leverage').disabled = true;
+                document.getElementById('shortSelling').disabled = true;
+            } else {
+                document.getElementById('tradeQuantity').max = 10000;
+                document.getElementById('tradeQuantity').value = 10;
+                document.getElementById('leverage').disabled = false;
+                document.getElementById('shortSelling').disabled = false;
+            }
+            
+            document.getElementById('tradeModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('tradeModal').style.display = 'none';
+            currentTradeStock = null;
+        }
+
+        function confirmTrade() {
+            if (!currentTradeStock) return;
+
+            const { symbol, type } = currentTradeStock;
+            const quantity = parseInt(document.getElementById('tradeQuantity').value);
+            const leverage = parseFloat(document.getElementById('leverage').value);
+            const isShort = document.getElementById('shortSelling').checked && type === 'buy';
+            const stock = stocks[symbol];
+            const totalCost = stock.price * quantity * leverage;
+
+            if (type === 'buy') {
+                if (totalCost > gameState.cash) {
+                    alert('현금이 부족합니다!');
+                    return;
+                }
+
+                gameState.cash -= totalCost;
+
+                if (!gameState.portfolio[symbol]) {
+                    gameState.portfolio[symbol] = {
+                        quantity: 0,
+                        avgPrice: 0,
+                        leverage: 1,
+                        isShort: false
+                    };
+                }
+
+                const position = gameState.portfolio[symbol];
+                const totalQuantity = position.quantity + quantity;
+                position.avgPrice = ((position.avgPrice * position.quantity) + (stock.price * quantity)) / totalQuantity;
+                position.quantity = totalQuantity;
+                position.leverage = leverage;
+                position.isShort = isShort;
+
+                gameState.trades.push({
+                    day: gameState.currentDay,
+                    symbol,
+                    type: 'buy',
+                    price: stock.price,
+                    quantity,
+                    leverage,
+                    isShort
+                });
+
+            } else {
+                const position = gameState.portfolio[symbol];
+                if (!position || position.quantity < quantity
+) {
+alert('보유 수량이 부족합니다!');
+return;
+}
+            const profit = (stock.price - position.avgPrice) * quantity * (position.isShort ? -1 : 1) * position.leverage;
+            gameState.cash += stock.price * quantity + profit;
+
+            position.quantity -= quantity;
+            if (position.quantity === 0) {
+                delete gameState.portfolio[symbol];
+            }
+
+            gameState.trades.push({
+                day: gameState.currentDay,
+                symbol,
+                type: 'sell',
+                price: stock.price,
+                quantity,
+                profit
+            });
+        }
+
+        updateUI();
+        closeModal();
+    }
+
+    function calculateTotalAssets() {
+        let total = gameState.cash;
+
+        for (let symbol in gameState.portfolio) {
+            const position = gameState.portfolio[symbol];
+            const currentPrice = stocks[symbol].price;
+            const value = currentPrice * position.quantity;
+            const profit = (currentPrice - position.avgPrice) * position.quantity * (position.isShort ? -1 : 1) * position.leverage;
+            total += value + profit;
+        }
+
+        return total;
+    }
+
+    function updatePortfolioValue() {
+        // 레버리지 포지션 가치 업데이트는 실시간으로 반영
+        for (let symbol in gameState.portfolio) {
+            const position = gameState.portfolio[symbol];
+            if (position.leverage > 1 || position.isShort) {
+                // 손실이 원금을 초과하면 강제 청산
+                const currentPrice = stocks[symbol].price;
+                const profit = (currentPrice - position.avgPrice) * position.quantity * (position.isShort ? -1 : 1) * position.leverage;
+                
+                if (profit < -(position.avgPrice * position.quantity)) {
+                    gameState.cash += Math.max(0, currentPrice * position.quantity + profit);
+                    delete gameState.portfolio[symbol];
+                }
+            }
+        }
+    }
+
+    function endGame() {
+        clearInterval(gameInterval);
+
+        const totalAssets = calculateTotalAssets();
+        const returnRate = ((totalAssets - gameState.initialCash) / gameState.initialCash * 100);
+        
+        // 통계 계산
+        const profitTrades = gameState.trades.filter(t => t.type === 'sell' && t.profit > 0).length;
+        const totalSellTrades = gameState.trades.filter(t => t.type === 'sell').length;
+        const winRate = totalSellTrades > 0 ? (profitTrades / totalSellTrades * 100) : 0;
+
+        // 샤프 지수 계산 (간단 버전)
+        const returns = [];
+        for (let i = 1; i < gameState.assetHistory.length; i++) {
+            returns.push((gameState.assetHistory[i] - gameState.assetHistory[i-1]) / gameState.assetHistory[i-1]);
+        }
+        const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
+        const stdDev = Math.sqrt(returns.reduce((sq, n) => sq + Math.pow(n - avgReturn, 2), 0) / returns.length);
+        const sharpeRatio = stdDev > 0 ? (avgReturn / stdDev) : 0;
+
+        // MDD 계산
+        let mdd = 0;
+        let peak = gameState.assetHistory[0];
+        for (let value of gameState.assetHistory) {
+            if (value > peak) peak = value;
+            const drawdown = (peak - value) / peak * 100;
+            if (drawdown > mdd) mdd = drawdown;
+        }
+
+        // Firebase에 저장
+        if (database) {
+            database.ref('leaderboard/' + gameState.playerId).set({
+                name: gameState.playerName,
+                finalAssets: totalAssets,
+                returnRate: returnRate,
+                trades: gameState.trades.length,
+                winRate: winRate,
+                sharpeRatio: sharpeRatio,
+                mdd: mdd,
+                timestamp: Date.now()
+            });
+        }
+
+        // 결과 표시
+        const statsGrid = document.getElementById('statsGrid');
+        statsGrid.innerHTML = `
+            <div class="statItem">
+                <div class="statLabel">최종 자산</div>
+                <div class="statValue neutral">${formatMoney(totalAssets)}</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">수익률</div>
+                <div class="statValue ${returnRate >= 0 ? 'positive' : 'negative'}">${returnRate.toFixed(2)}%</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">총 거래 횟수</div>
+                <div class="statValue neutral">${gameState.trades.length}</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">승률</div>
+                <div class="statValue neutral">${winRate.toFixed(1)}%</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">샤프 지수</div>
+                <div class="statValue neutral">${sharpeRatio.toFixed(2)}</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">최대 낙폭 (MDD)</div>
+                <div class="statValue negative">${mdd.toFixed(2)}%</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">최고 자산</div>
+                <div class="statValue positive">${formatMoney(gameState.maxAssets)}</div>
+            </div>
+            <div class="statItem">
+                <div class="statLabel">최저 자산</div>
+                <div class="statValue negative">${formatMoney(gameState.minAssets)}</div>
+            </div>
+        `;
+
+        document.getElementById('resultsModal').style.display = 'flex';
+    }
+
+    function formatMoney(amount) {
+        return '₩' + Math.floor(amount).toLocaleString();
+    }
+</script>
